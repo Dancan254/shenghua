@@ -22,17 +22,17 @@ jobs:
     timeout-minutes: 10
     steps:
       # fetch-depth 0: the version-bump check diffs against the base branch and reads the release tags
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: .github/workflows/smoke.yml
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "20"
 
@@ -224,15 +224,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: .github/workflows/smoke.yml
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -247,7 +247,7 @@ jobs:
 
       # setup.sh fills these; keyed on what decides their contents so a stale hit is impossible
       - name: Cache setup.sh downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ${{ env.SKILL }}/scripts/node_modules
@@ -256,7 +256,7 @@ jobs:
           key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/models.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
 
       - name: Cache the whisper model
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/huggingface
           key: whisper-tiny-${{ runner.os }}
@@ -727,7 +727,7 @@ jobs:
 
       - name: Keep the contact sheet
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: smoke-output
           path: |
@@ -744,9 +744,9 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -769,7 +769,7 @@ jobs:
           echo "$HOME/.venvs/shenghua/bin" >> "$GITHUB_PATH"
 
       - name: Cache setup.sh downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ${{ env.SKILL }}/scripts/node_modules
@@ -778,7 +778,7 @@ jobs:
           key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/models.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
 
       - name: Cache the whisper model
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/huggingface
           key: whisper-tiny-${{ runner.os }}
@@ -927,7 +927,7 @@ jobs:
 
       - name: Keep the contact sheet
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: smoke-macos-output
           path: ${{ runner.temp }}/smoke/work/contact.jpg
