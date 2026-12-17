@@ -77,12 +77,40 @@ Show the script to the user before voicing it. It is the cheapest thing to chang
 { "keeper": {"voice": "af_heart"}, "pip": {"voice": "am_puck", "pitch": 1.32, "speed": 1.05} }
 ```
 
-Useful voices: `af_heart`, `af_bella`, `af_nova` (American female); `am_michael`, `am_fenrir`,
-`am_puck` (American male); `bf_emma`, `bf_isabella`, `bm_george`, `bm_daniel` (British). `pitch` above 1
+The default rotation now covers twelve voices: the original six plus `af_bella`, `bf_isabella`,
+`bm_george`, `bm_daniel`, `af_sarah`, and `am_eric`. Other installed Kokoro voices can be named in
+the cast file. Useful voices: `af_heart`, `af_bella`, `af_nova`, `af_sarah` (American female);
+`am_michael`, `am_fenrir`, `am_puck`, `am_eric` (American male); `bf_emma`, `bf_isabella`,
+`bm_george`, `bm_daniel` (British). `pitch` above 1
 makes a smaller character; keep it at or below 1.4 or words smear. `speed` 0.9–1.1.
 
-You cannot hear the voices. After `speak.py`, tell the user which voice each character got and ask
-them to listen to `voice.wav` before you build the shots. Swapping a voice then costs one re-run.
+### Your own voice with VoiceStudio
+
+An optional running [VoiceStudio](https://github.com/debpalash/VoiceStudio) app can voice selected
+characters from a saved local profile. Other characters stay on Kokoro; if every character uses
+VoiceStudio, Kokoro is not loaded.
+
+```json
+{
+  "keeper": {"engine": "voicestudio", "voice": "demo0001", "url": "http://localhost:3900"},
+  "pip": {"voice": "am_puck", "pitch": 1.32}
+}
+```
+
+`voice` is the profile's `voice_id` from `GET /v1/audio/voices`; `model` defaults to `tts-1`, and
+`speed`/`pitch` still apply. Set `VOICESTUDIO_API_KEY` in the environment if the local server requires
+one. Only loopback HTTP URLs are accepted, preserving script mode's local-only privacy guarantee.
+The app is AGPL-3.0; model weights and generated output have separate licences. Its default OmniVoice
+weights are non-commercial, so check the selected model in VoiceStudio's Model Manager before client
+work. The OpenAI-style speech path exists in other servers, but health and voice-list behavior differ;
+this engine is intentionally tested and named for VoiceStudio rather than claiming generic support.
+
+Clone only your own voice or one whose owner explicitly permitted this use. Never clone a voice to
+impersonate, deceive, defraud, or imply endorsement. Tell the viewer that the narration is synthesized
+and identify VoiceStudio in the delivery report.
+
+You cannot hear the voices. After `speak.py`, tell the user which voice and engine each character got
+and ask them to listen to `voice.wav` before you build the shots. Swapping a voice then costs one re-run.
 
 ## Cutting to speech
 

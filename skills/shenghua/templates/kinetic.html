@@ -89,6 +89,9 @@ function shot(id, s, e, enter){
   if(enter === "whipUp"){ tl.fromTo("#"+id,{yPercent:30,filter:"blur(30px)"},{yPercent:0,filter:"blur(0px)",duration:.28,ease:EX},s); SFX.push({t:s-.12,type:"whoosh"}); }
   if(enter === "zoom"){ tl.fromTo("#"+id,{scale:1.5,filter:"blur(24px)",opacity:0},{scale:1,filter:"blur(0px)",opacity:1,duration:.35,ease:EX},s); SFX.push({t:s-.1,type:"whoosh"}); }
   if(enter === "fade"){ tl.fromTo("#"+id,{opacity:0},{opacity:1,duration:.5,ease:E},s); }
+  if(enter === "bounce"){ tl.fromTo("#"+id,{yPercent:-35,opacity:0},{yPercent:0,opacity:1,duration:.7,ease:"bounce.out"},s); SFX.push({t:s+.55,type:"pop"}); }
+  if(enter === "flip"){ tl.fromTo("#"+id,{rotationY:-90,opacity:0,transformPerspective:1000},{rotationY:0,opacity:1,duration:.55,ease:EX},s); SFX.push({t:s,type:"whoosh"}); }
+  if(enter === "roll"){ tl.fromTo("#"+id,{xPercent:-35,rotation:-7,opacity:0},{xPercent:0,rotation:0,opacity:1,duration:.55,ease:EX},s); SFX.push({t:s,type:"whoosh"}); }
 }
 function hit(t, power=1){
   SFX.push({t,type:"hit",power});
