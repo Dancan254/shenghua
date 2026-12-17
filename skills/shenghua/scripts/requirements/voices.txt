@@ -1,0 +1,2 @@
+-r core.txt
+kokoro-onnx==0.4.7

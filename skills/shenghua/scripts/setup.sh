@@ -11,12 +11,9 @@ set -euo pipefail
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="$(dirname "$SCRIPTS_DIR")"
 ASSETS_DIR="$SKILL_DIR/assets"
-GSAP_VERSION="3.12.5"
 KOKORO_DIR="${VV_KOKORO_DIR:-$HOME/.cache/shenghua/kokoro}"
-KOKORO_URL="https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
 YUNET_DIR="${VV_YUNET_DIR:-$HOME/.cache/shenghua/yunet}"
 YUNET_MODEL="face_detection_yunet_2023mar.onnx"
-YUNET_URL="https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/$YUNET_MODEL"
 CONFIG_FILE="${VV_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/shenghua/config.json}"
 VOICES=0
 VISION=0
@@ -33,27 +30,34 @@ done
 missing=()
 
 command -v ffmpeg >/dev/null || missing+=("ffmpeg (apt install ffmpeg · brew install ffmpeg)")
-command -v node >/dev/null || missing+=("node >= 18")
+command -v node >/dev/null || missing+=("node >= 20")
 command -v npm >/dev/null || missing+=("npm (needed to install playwright-core)")
 command -v python3 >/dev/null || missing+=("python3 >= 3.10")
-python3 -c "import faster_whisper" 2>/dev/null || missing+=("faster-whisper (pip install faster-whisper 'av<19')")
+python3 -c "import faster_whisper" 2>/dev/null || missing+=("core Python dependencies (python3 -m pip install -r $SCRIPTS_DIR/requirements/core.txt)")
 # PyAV 19 dropped the metadata_errors argument faster-whisper 1.2.1 passes; lift once faster-whisper supports it
 python3 -c "import av, sys; sys.exit(int(av.__version__.split('.')[0]) >= 19)" 2>/dev/null \
   || ! python3 -c "import av" 2>/dev/null \
-  || missing+=("PyAV < 19, faster-whisper cannot decode audio with 19+ (pip install 'av<19')")
-python3 -c "import numpy" 2>/dev/null || missing+=("numpy (pip install numpy)")
+  || missing+=("PyAV < 19, faster-whisper cannot decode audio with 19+ (python3 -m pip install -r $SCRIPTS_DIR/requirements/core.txt)")
+python3 -c "import numpy" 2>/dev/null || missing+=("numpy (python3 -m pip install -r $SCRIPTS_DIR/requirements/core.txt)")
 if (( VOICES )); then
-  python3 -c "import kokoro_onnx" 2>/dev/null || missing+=("kokoro-onnx, for script-mode voices (pip install kokoro-onnx)")
+  python3 -c "import kokoro_onnx" 2>/dev/null || missing+=("kokoro-onnx, for script-mode voices (python3 -m pip install -r $SCRIPTS_DIR/requirements/voices.txt)")
 fi
 if (( VISION )); then
-  python3 -c "import cv2" 2>/dev/null || missing+=("opencv-python-headless, for face detection (pip install opencv-python-headless)")
+  python3 -c "import cv2" 2>/dev/null || missing+=("opencv-python-headless, for face detection (python3 -m pip install -r $SCRIPTS_DIR/requirements/vision.txt)")
 fi
 
 node_major=$(node -v 2>/dev/null | sed 's/v\([0-9]*\).*/\1/') || node_major=0
-(( node_major >= 18 )) || missing+=("node >= 18 (got $(node -v 2>/dev/null || echo none))")
+(( node_major >= 20 )) || missing+=("node >= 20 (got $(node -v 2>/dev/null || echo none)); Playwright 1.63.0 requires Node 20+")
 
 python_minor=$(python3 --version 2>/dev/null | sed 's/.* 3\.\([0-9]*\).*/\1/') || python_minor=0
 (( python_minor >= 10 )) || missing+=("python3 >= 3.10 (got $(python3 --version 2>/dev/null || echo none))")
+
+if [[ ${#missing[@]} -gt 0 ]]; then
+  echo "setup incomplete — missing ${#missing[@]}:"
+  printf '  %s\n' "${missing[@]}"
+  echo "Next: install the above, then re-run setup.sh"
+  exit 1
+fi
 
 # speak.py aligns word times with the configured whisper model; fetch it now so script mode never downloads mid-run
 if (( VOICES )) && python3 -c "import faster_whisper" 2>/dev/null; then
@@ -89,13 +93,6 @@ PY
   fi
 fi
 
-if [[ ${#missing[@]} -gt 0 ]]; then
-  echo "setup incomplete — missing ${#missing[@]}:"
-  printf '  %s\n' "${missing[@]}"
-  echo "Next: install the above, then re-run setup.sh"
-  exit 1
-fi
-
 KIT_ARG="${1:-}"
 
 # The catalogue's own typefaces (Fraunces, Oswald, Anton…) are shared by every kit; kit fonts install below
@@ -112,30 +109,19 @@ print("https://fonts.googleapis.com/css2?" + "&".join("family=" + f for f in fam
 PY
 )
 
-if [[ ! -d "$SCRIPTS_DIR/node_modules/playwright-core" ]]; then
-  (cd "$SCRIPTS_DIR" && npm install --silent)
+LOCK_SHA=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$SCRIPTS_DIR/package-lock.json")
+if [[ ! -d "$SCRIPTS_DIR/node_modules/playwright-core" ]] || [[ "$(cat "$SCRIPTS_DIR/node_modules/.shenghua-lock-sha256" 2>/dev/null)" != "$LOCK_SHA" ]]; then
+  (cd "$SCRIPTS_DIR" && npm ci --silent)
+  printf '%s\n' "$LOCK_SHA" > "$SCRIPTS_DIR/node_modules/.shenghua-lock-sha256"
 fi
 
 # Each playwright-core release pins its own browser build; install is a no-op when the matching one is cached
 (cd "$SCRIPTS_DIR" && node node_modules/playwright-core/cli.js install chromium-headless-shell >/dev/null)
 
 mkdir -p "$ASSETS_DIR"
-if [[ ! -f "$ASSETS_DIR/gsap.min.js" ]]; then
-  curl -sfL -o "$ASSETS_DIR/gsap.min.js" "https://cdnjs.cloudflare.com/ajax/libs/gsap/$GSAP_VERSION/gsap.min.js"
-fi
+python3 "$SCRIPTS_DIR/setup_assets.py" gsap "$ASSETS_DIR"
 
-# Re-fetch whenever the catalogue's families change
-if [[ ! -f "$ASSETS_DIR/fonts.css" || "$(cat "$ASSETS_DIR/fonts.url" 2>/dev/null)" != "$FONTS_URL" ]]; then
-  rm -f "$ASSETS_DIR"/*.woff2
-  # A desktop UA makes Google Fonts serve woff2
-  curl -sf -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" "$FONTS_URL" > "$ASSETS_DIR/fonts.css"
-  grep -o 'https://fonts.gstatic.com[^)]*' "$ASSETS_DIR/fonts.css" | sort -u | while read -r url; do
-    file="$(echo "$url" | sed 's#https://fonts.gstatic.com/s/##; s#/#-#g')"
-    curl -sf -o "$ASSETS_DIR/$file" "$url"
-    sed -i.bak "s#$url#$file#g" "$ASSETS_DIR/fonts.css" && rm -f "$ASSETS_DIR/fonts.css.bak"
-  done
-  echo "$FONTS_URL" > "$ASSETS_DIR/fonts.url"
-fi
+python3 "$SCRIPTS_DIR/setup_assets.py" fonts "$ASSETS_DIR" "$FONTS_URL"
 
 # Each kit installs into its own assets/kits/<id>/, so two clients' fonts never overwrite each other
 if ! KIT_LINE=$(python3 "$SCRIPTS_DIR/brand_kit.py" install ${KIT_ARG:+"$KIT_ARG"} 2>&1); then
@@ -145,34 +131,12 @@ fi
 KIT_NAME="${KIT_LINE%% installed*}"
 
 if (( VOICES )); then
-  mkdir -p "$KOKORO_DIR"
-  for file in kokoro-v1.0.onnx voices-v1.0.bin; do
-    # Download to a temp name so an interrupted fetch never leaves a truncated model behind
-    if [[ ! -s "$KOKORO_DIR/$file" ]]; then
-      echo "downloading $file → $KOKORO_DIR"
-      if ! curl -sfL -o "$KOKORO_DIR/$file.part" "$KOKORO_URL/$file"; then
-        echo "could not download $KOKORO_URL/$file"
-        echo "Next: check the connection, or download it by hand into $KOKORO_DIR"
-        exit 1
-      fi
-      mv "$KOKORO_DIR/$file.part" "$KOKORO_DIR/$file"
-    fi
-  done
+  python3 "$SCRIPTS_DIR/setup_assets.py" kokoro "$KOKORO_DIR"
   echo "voices ready · $KOKORO_DIR"
 fi
 
 if (( VISION )); then
-  mkdir -p "$YUNET_DIR"
-  # Download to a temp name so an interrupted fetch never leaves a truncated model behind
-  if [[ ! -s "$YUNET_DIR/$YUNET_MODEL" ]]; then
-    echo "downloading $YUNET_MODEL → $YUNET_DIR"
-    if ! curl -sfL -o "$YUNET_DIR/$YUNET_MODEL.part" "$YUNET_URL"; then
-      echo "could not download $YUNET_URL"
-      echo "Next: check the connection, or download it by hand into $YUNET_DIR"
-      exit 1
-    fi
-    mv "$YUNET_DIR/$YUNET_MODEL.part" "$YUNET_DIR/$YUNET_MODEL"
-  fi
+  python3 "$SCRIPTS_DIR/setup_assets.py" yunet "$YUNET_DIR"
   # Smoke-test the detector, then record it in config.json for key_greenscreen.py and find_media.py
   if ! vision_error=$(python3 - "$CONFIG_FILE" "$YUNET_DIR/$YUNET_MODEL" <<'PY'
 import json, os, sys
@@ -206,10 +170,10 @@ if (( ENHANCE )); then
   if command -v deepFilter >/dev/null; then
     echo "enhance ready · $(command -v deepFilter)"
   else
-    echo "installing deepfilternet (pip --user) for voice cleanup"
-    if ! python3 -m pip install --user deepfilternet; then
+    echo "installing locked deepfilternet (pip --user) for voice cleanup"
+    if ! python3 -m pip install --user -r "$SCRIPTS_DIR/requirements/enhance.txt"; then
       echo "could not install deepfilternet"
-      echo "Next: pip install deepfilternet by hand, then re-run setup.sh --enhance"
+      echo "Next: python3 -m pip install --user -r $SCRIPTS_DIR/requirements/enhance.txt, then re-run setup.sh --enhance"
       exit 1
     fi
     command -v deepFilter >/dev/null \

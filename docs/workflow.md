@@ -47,7 +47,7 @@ brew install ffmpeg node python@3.12
 # presenter mode (green-screen keying) needs libwebp, which Homebrew's core ffmpeg dropped:
 # brew install ffmpeg-full   # replaces ffmpeg
 python3.12 -m venv ~/.venvs/shenghua
-~/.venvs/shenghua/bin/pip install faster-whisper 'av<19' numpy
+~/.venvs/shenghua/bin/pip install faster-whisper==1.2.1 av==18.1.1 numpy==2.2.6
 echo 'export PATH="$HOME/.venvs/shenghua/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
 
@@ -55,7 +55,7 @@ echo 'export PATH="$HOME/.venvs/shenghua/bin:$PATH"' >> ~/.zshrc && source ~/.zs
 
 ```bash
 sudo apt install ffmpeg nodejs npm python3-pip
-pip install faster-whisper 'av<19' numpy
+pip install faster-whisper==1.2.1 av==18.1.1 numpy==2.2.6
 ```
 
 **Windows:** use WSL and follow the Linux steps.
