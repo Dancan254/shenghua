@@ -253,7 +253,7 @@ jobs:
             ${{ env.SKILL }}/scripts/node_modules
             ${{ env.SKILL }}/assets
             ~/.cache/ms-playwright
-          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
+          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/models.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
 
       - name: Cache the whisper model
         uses: actions/cache@v6
@@ -775,7 +775,7 @@ jobs:
             ${{ env.SKILL }}/scripts/node_modules
             ${{ env.SKILL }}/assets
             ~/Library/Caches/ms-playwright
-          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
+          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/models.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
 
       - name: Cache the whisper model
         uses: actions/cache@v6

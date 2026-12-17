@@ -40,7 +40,7 @@ jobs:
             ~/.cache/ms-playwright
             ~/.cache/shenghua
             ~/.cache/huggingface
-          key: script-mode-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/setup.sh') }}
+          key: script-mode-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/models.lock.json', 'skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/setup.sh') }}
       - name: Set up the skill and its local voices
         run: bash "$SKILL/scripts/setup.sh" --voices "$SKILL/examples/kits/northwind"
       - name: Voice and render a short composition

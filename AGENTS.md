@@ -37,6 +37,9 @@ skills/shenghua/
     ├── setup.sh                 dependency check, locked npm/assets, Chromium, GSAP, fonts; --voices, --vision, --enhance
     ├── setup_assets.py          assets.lock.json hashes, atomic downloads, offline cache reuse
     ├── assets.lock.json         reviewed versions and sha256 for GSAP, theme fonts, Kokoro and YuNet
+    ├── model_assets.py          immutable Whisper downloads and verified DeepFilterNet extraction
+    ├── models.lock.json         upstream model revisions and per-file sha256; local folders used as-is
+    ├── lock_models.py           maintenance-only refresh of reviewed model revisions and digests
     ├── requirements/            pinned core, voices, vision and enhance Python dependency sets
     ├── doctor.sh                install health check: required + optional pieces, kit fonts; names the fix, exit 1 on gaps
     ├── make.sh                  fast path: prepare (doctor+transcribe+trim+theme suggestions) / finish (render+deliver+verify)
@@ -155,6 +158,11 @@ names, breaks this.
 17. **Job state is atomic and writers are exclusive.** `jobs.py` holds one lock per work directory and step,
    records reconnectable state, and cancels the whole process group. MCP exposes only these validated
    operations inside explicit filesystem roots, never an arbitrary shell.
+18. **Downloaded models are locked and verified.** Named Whisper models resolve to the immutable
+   revisions and per-file hashes in `models.lock.json`; DeepFilterNet uses its verified archive and
+   extracted files. Valid caches work offline and corruption fails before model activation. Local
+   CTranslate2 folders remain user-supplied and are used as-is. `lock_models.py` refreshes the lock
+   only for an intentional, reviewed update.
 
 ## Conventions
 
