@@ -36,7 +36,7 @@ Any of these can be **long form** (`length: long`): a YouTube video over about f
 | `kit` | No | brand kit folder **or kit name** for this video, e.g. `acme` or `~/clients/acme-kit` |
 | `template` | No | visual theme id from `templates/templates.json` (default `kinetic`) |
 | `music` | No | `synth` (default) · path to a royalty-free track · `none` |
-| `model` | No | transcription model: `small` (default) · `base` for clean audio, ~2x faster · any faster-whisper name or local folder |
+| `model` | No | transcription model: `small` (default) · `base` for clean audio, ~2x faster · a name locked in `models.lock.json` or a local folder |
 | `vocab` | No | names and terms the speaker uses: `"Kubernetes, Kafka, Jane Doe"` |
 | `slug` | No | inferred from the topic, e.g. `java-origin` |
 
@@ -103,7 +103,7 @@ python3 SKILL_DIR/scripts/transcribe.py <audio> --outdir "$work" --model small -
 
 Writes `words.json` (every word with start/end) and `transcript.txt` — one phrase per line as `[start] word@time word@time …`. Read `transcript.txt`; the per-word times are what you cut to.
 
-`--model` takes any faster-whisper name (`tiny` … `large-v3-turbo`) or a local CTranslate2 folder; `--device auto|cpu|cuda` and `--compute-type int8|float16|float32` control where it runs (a GPU is several times faster than CPU; larger models trade speed and disk for accuracy). Defaults come from `~/.config/shenghua/config.json` (`{"whisper": {"model": …, "device": …, "compute_type": …}}`; `VV_CONFIG` points at another file), then the built-ins.
+`--model` takes a locked faster-whisper name (`tiny` … `large-v3-turbo`) or a local CTranslate2 folder; `--device auto|cpu|cuda` and `--compute-type int8|float16|float32` control where it runs (a GPU is several times faster than CPU; larger models trade speed and disk for accuracy). Named downloads use the immutable revision and per-file SHA-256 hashes in `scripts/models.lock.json`, including offline cache verification; local folders are user-supplied and used as-is. Defaults come from `~/.config/shenghua/config.json` (`{"whisper": {"model": …, "device": …, "compute_type": …}}`; `VV_CONFIG` points at another file), then the built-ins.
 
 Run it in the background for anything over two minutes; never wait silently — the first run downloads the model and may sit at low CPU for a few minutes. **Long steps outlast shell time limits:** use `scripts/jobs.py start "$work" transcribe <audio> --model small`, then its `status`/`logs`/`cancel` commands (`references/jobs.md`); the same controller handles keying, rendering and encoding with atomic state and process-group cancellation. The older `nohup <command> > "$work"/<step>.log 2>&1 &` path remains available. `key_greenscreen.py` and `render-frames.sh` both resume where they stopped: re-run the same command.
 

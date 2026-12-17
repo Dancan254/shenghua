@@ -9,11 +9,14 @@ setup.sh --enhance installs it, and nothing else in the pipeline needs it.
 """
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
 import wave
 from pathlib import Path
+
+import model_assets
 
 
 def main() -> int:
@@ -33,11 +36,18 @@ def main() -> int:
         print(f"deepfilternet not installed — run: bash {scripts}/setup.sh --enhance", file=sys.stderr)
         return 1
 
+    cache = Path(os.environ.get("VV_DEEPFILTER_DIR", Path.home() / ".cache" / "shenghua" / "deepfilter"))
+    try:
+        model_dir = model_assets.deepfilter_path(cache, download=False)
+    except model_assets.ModelError as error:
+        print(error, file=sys.stderr)
+        return 1
+
     # deepFilter names its own output, so it writes into a scratch dir and the result is moved back
     scratch = args.work / ".enhance_tmp"
     scratch.mkdir(exist_ok=True)
     try:
-        result = subprocess.run([cli, str(voice), "--output-dir", str(scratch)],
+        result = subprocess.run([cli, str(voice), "--model-base-dir", model_dir, "--output-dir", str(scratch)],
                                 capture_output=True, text=True)
         if result.returncode != 0:
             print(f"deepFilter failed on {voice}: {result.stderr.strip().splitlines()[-1] if result.stderr.strip() else 'unknown error'}", file=sys.stderr)

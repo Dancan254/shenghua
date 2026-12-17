@@ -40,7 +40,7 @@ jobs:
             ~/.cache/ms-playwright
             ~/.cache/shenghua
             ~/.cache/huggingface
-          key: script-mode-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/setup.sh') }}
+          key: script-mode-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/models.lock.json', 'skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/setup.sh') }}
       - name: Set up the skill and its local voices
         run: bash "$SKILL/scripts/setup.sh" --voices "$SKILL/examples/kits/northwind"
       - name: Voice and render a short composition
@@ -49,8 +49,25 @@ jobs:
           S="$SKILL/scripts"; W="$RUNNER_TEMP/script-mode"; mkdir -p "$W"
           printf 'Keeper: Local voices stay on this machine.\nPip: And every word gets its own time!\n' > "$W/input.txt"
           python3 "$S/speak.py" "$W/input.txt" "$W" --align-model tiny
-          duration=$(python3 -c 'import json; speech=json.load(open("'$W'/speech.json")); print(max(line["e"] for line in speech) + 1.5)')
-          python3 "$S/fill_template.py" "$W" "$duration" --brand "$SKILL/examples/kits/northwind" --template minimal
+          duration=$(python3 - "$W" <<'PY'
+          import json, pathlib, sys
+          work = pathlib.Path(sys.argv[1])
+          speech = json.loads((work / "speech.json").read_text())
+          duration = max(line["e"] for line in speech) + 1.5
+          labels = ["LOCAL VOICES", "WORD TIMES"]
+          shots = []
+          for index, line in enumerate(speech):
+              shots.append({
+                  "id": f"line{index + 1}", "in": line["s"] if index else 0,
+                  "out": speech[index + 1]["s"] if index + 1 < len(speech) else duration,
+                  "block": "slam", "text": labels[index], "enter": "fade",
+                  "params": {"at": line["s"], "style": "top:600px;font-size:180px"},
+              })
+          (work / "shots.json").write_text(json.dumps({"version": 1, "shots": shots}))
+          print(duration)
+          PY
+          )
+          python3 "$S/fill_template.py" "$W" "$duration" --brand "$SKILL/examples/kits/northwind" --template minimal --shots "$W/shots.json"
           node "$S/render.js" check "$W/index.html"
           node "$S/render.js" cues "$W/index.html" "$W/cues.json"
           python3 "$S/synth_audio.py" "$W/cues.json" "$duration" "$W" --template minimal

@@ -111,7 +111,8 @@ once, and shows you a brand board and a shot list before anything renders. The f
   deterministic engine; `jobs.py` controls long local steps, and `mcp_server.py` offers an optional
   root-scoped MCP stdio adapter ([guide](skills/shenghua/references/mcp.md))
 - **Safe resume and reproducible setup**: changed visual inputs automatically invalidate stale render
-  chunks; pinned Python/Node dependencies and sha256-locked assets make clean installs repeatable
+  chunks; pinned Python/Node dependencies, sha256-locked assets, and immutable digest-verified
+  Whisper/DeepFilterNet models make clean installs repeatable
 - **QA gates**: the agent reviews a contact sheet of every shot before the full render, and checks the
   encoded file, not just the preview
 

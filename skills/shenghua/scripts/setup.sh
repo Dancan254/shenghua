@@ -4,8 +4,8 @@
 # word-alignment model (base by default, ~145 MB), once.
 # --vision sets up the optional face detector: opencv-python-headless (pip) plus the YuNet model
 # (~300 KB), recorded in config.json; without it every step works exactly as before.
-# --enhance pip-installs deepfilternet (user-level) for enhance_voice.py's voice cleanup; never
-# installed by default.
+# --enhance pip-installs deepfilternet (user-level) plus its locked model for enhance_voice.py;
+# never installed by default.
 set -euo pipefail
 
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,6 +13,7 @@ SKILL_DIR="$(dirname "$SCRIPTS_DIR")"
 ASSETS_DIR="$SKILL_DIR/assets"
 KOKORO_DIR="${VV_KOKORO_DIR:-$HOME/.cache/shenghua/kokoro}"
 YUNET_DIR="${VV_YUNET_DIR:-$HOME/.cache/shenghua/yunet}"
+DEEPFILTER_DIR="${VV_DEEPFILTER_DIR:-$HOME/.cache/shenghua/deepfilter}"
 YUNET_MODEL="face_detection_yunet_2023mar.onnx"
 CONFIG_FILE="${VV_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/shenghua/config.json}"
 VOICES=0
@@ -80,16 +81,13 @@ PY
   echo "whisper settings · model=$WHISPER_MODEL device=$WHISPER_DEVICE compute=$WHISPER_COMPUTE (${CONFIG_FILE})"
   if [[ -d "$WHISPER_MODEL_PATH" ]]; then
     echo "whisper model ready · local folder $WHISPER_MODEL (used as-is, no download)"
-  elif python3 -c 'from faster_whisper import download_model; import sys; download_model(sys.argv[1], local_files_only=True)' "$WHISPER_MODEL" 2>/dev/null; then
-    echo "whisper model already cached · $WHISPER_MODEL (no download)"
   else
-    echo "downloading the whisper model ($WHISPER_MODEL — large models are several GB)"
-    if ! fetch_error=$(python3 -c 'from faster_whisper import download_model; import sys; download_model(sys.argv[1])' "$WHISPER_MODEL" 2>&1 >/dev/null); then
-      echo "could not fetch the faster-whisper $WHISPER_MODEL model (speak.py word alignment): ${fetch_error##*$'\n'}"
-      echo "Next: check the connection and the model name, then re-run setup.sh --voices"
+    echo "preparing the locked whisper model ($WHISPER_MODEL — large models are several GB)"
+    if ! fetch_error=$(python3 "$SCRIPTS_DIR/model_assets.py" whisper "$WHISPER_MODEL" 2>&1); then
+      echo "$fetch_error"
       exit 1
     fi
-    echo "whisper model ready · $WHISPER_MODEL"
+    echo "$fetch_error"
   fi
 fi
 
@@ -180,6 +178,7 @@ if (( ENHANCE )); then
       || echo "note: deepFilter installed but not on PATH — add $(python3 -m site --user-base)/bin to it"
     echo "enhance ready · deepfilternet (user-level pip)"
   fi
+  python3 "$SCRIPTS_DIR/model_assets.py" deepfilter "$DEEPFILTER_DIR"
 fi
 
 # YouTube clips are optional; everything else works without them

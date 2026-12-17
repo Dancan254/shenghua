@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,7 @@ class VoiceStudioTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "loopback HTTP string"):
             speak.VoiceStudio(None)
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
     def test_voicestudio_only_script_never_requires_kokoro(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

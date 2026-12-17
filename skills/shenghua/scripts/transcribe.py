@@ -14,6 +14,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import model_assets
+
 os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
 
 
@@ -116,6 +118,11 @@ def main() -> int:
     args.outdir.mkdir(parents=True, exist_ok=True)
     duration = probe_duration(args.audio)
     model_name, device, compute_type = whisper_settings(args.model, args.device, args.compute_type, "small")
+    try:
+        model_name = model_assets.prepare_whisper(model_name)
+    except model_assets.ModelError as error:
+        print(error, file=sys.stderr)
+        return 1
 
     from faster_whisper import WhisperModel
 

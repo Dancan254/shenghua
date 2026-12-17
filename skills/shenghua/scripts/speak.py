@@ -19,7 +19,7 @@ transcript.txt (word times in transcribe.py's format), and <work>/script.txt. Th
 aligned with faster-whisper, so the script's own words get the times they are spoken at.
 
 The voice model downloads once with setup.sh --voices; after that it runs offline. The alignment
-model is any faster-whisper name or a local CTranslate2 folder; --device/--compute-type and the
+model is a digest-locked faster-whisper name or a local CTranslate2 folder; --device/--compute-type and the
 "whisper" section of ~/.config/shenghua/config.json apply to it as in transcribe.py.
 
 A cast entry {"engine":"voicestudio","voice":"profile id"} uses a consented profile from the
@@ -42,6 +42,8 @@ import wave
 from pathlib import Path
 
 import numpy as np
+
+import model_assets
 
 CONFIG_PATH = Path(os.environ.get(
     "VV_CONFIG",
@@ -420,8 +422,8 @@ def main() -> int:
             return 1
         started = time.time()
         model_name, device, compute_type = whisper_settings(args.align_model, args.device, args.compute_type, "base")
-        # A missing download or a broken cache surfaces as several library error types
         try:
+            model_name = model_assets.prepare_whisper(model_name)
             aligner = WhisperModel(model_name, device=device, compute_type=compute_type, cpu_threads=1)
         except Exception as error:
             print(f"Cannot load the '{model_name}' alignment model: {error}", file=sys.stderr)
