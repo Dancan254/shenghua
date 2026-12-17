@@ -41,6 +41,7 @@ import sys
 from pathlib import Path
 
 import brand_kit
+import shots as shot_plans
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 FORMATS = {
@@ -187,11 +188,16 @@ def main() -> int:
     parser.add_argument("--platform", choices=sorted(PLATFORM_LIFT), default=None,
                         help="target platform: lifts captions clear of its UI and records render.json's platform")
     parser.add_argument("--board", action="store_true", help="write board.html, the kit shown in this theme")
+    parser.add_argument("--shots", type=Path, help="validate and compile a versioned shots.json plan (default: work/shots.json when present)")
     parser.add_argument("--force", action="store_true",
                         help="replace an existing composition with the stock demo instead of keeping it")
     parser.add_argument("--relink", action="store_true",
                         help="re-install vendor/ and kit/ into the work dir without touching the composition")
     args = parser.parse_args()
+    if args.board and args.shots:
+        print("--board and --shots cannot be combined", file=sys.stderr)
+        print("Next: approve the brand board first, then fill index.html with --shots", file=sys.stderr)
+        return 1
 
     brand = args.brand
     if args.relink and brand is None:
@@ -335,6 +341,20 @@ def main() -> int:
                 print("Next: pass --force to replace the composition with the stock demo", file=sys.stderr)
                 return 1
             html, carried = carry_authored(html, existing, skip_consts={"CAP_STYLE"} if args.captions else ())
+    plan_path = args.shots or (args.work / "shots.json" if (args.work / "shots.json").is_file() else None)
+    compiled = False
+    if plan_path and not args.board:
+        try:
+            plan = shot_plans.validate(shot_plans.load(plan_path), args.work, args.duration)
+            html = shot_plans.splice(html, shot_plans.compile_plan(plan))
+        except shot_plans.ShotError as error:
+            print(error, file=sys.stderr)
+            if "Next:" not in str(error):
+                print("Next: fix the named field against shots.schema.json", file=sys.stderr)
+            return 1
+        compiled = True
+        if plan_path.resolve() != (args.work / "shots.json").resolve():
+            shutil.copyfile(plan_path, args.work / "shots.json")
     out.write_text(html, encoding="utf-8")
     # The page loads words.js; without a placeholder a preview render fails before captions exist
     write_placeholder(args.work / "words.js", "window.PHRASES=[];")
@@ -357,7 +377,7 @@ def main() -> int:
         "encode": {"maxrate_kbps": maxrate_kbps(geometry["width"], geometry["height"], scale)},
     }, indent=2) + "\n", encoding="utf-8")
 
-    kept = " · kept the existing shots" if carried else ""
+    kept = " · compiled shots.json" if compiled else (" · kept the existing shots" if carried else "")
     size = f"{geometry['width'] * scale}x{geometry['height'] * scale}"
     res = f" · {args.resolution} ({size})" if args.resolution != "1080p" else ""
     notes = (f" · energy {energy}" if energy != "standard" else "") + \
@@ -366,6 +386,8 @@ def main() -> int:
     print(f"{out} · {geometry['width']}x{geometry['height']}{res} · {args.duration:g}s · template {template['id']} · kit {manifest['name'] or root}{kept}{notes}")
     if args.board:
         print(f"Next: node {SKILL_DIR / 'scripts' / 'render.js'} board {out} {args.work / 'board.png'}")
+    elif compiled:
+        print("Next: node render.js check the composition, then review its contact sheet")
     elif carried:
         print(f"Next: re-render to check the edit; carried over {', '.join(carried)}")
     else:
