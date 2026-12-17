@@ -1,0 +1,70 @@
+name: script-mode
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  SKILL: skills/shenghua
+
+jobs:
+  voiced-composition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            skills/shenghua/scripts/requirements/core.txt
+            skills/shenghua/scripts/requirements/voices.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install locked voice dependencies
+        run: pip install -r "$SKILL/scripts/requirements/voices.txt"
+      - name: Cache downloaded assets and models
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.SKILL }}/scripts/node_modules
+            ${{ env.SKILL }}/assets
+            ~/.cache/ms-playwright
+            ~/.cache/shenghua
+            ~/.cache/huggingface
+          key: script-mode-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/setup.sh') }}
+      - name: Set up the skill and its local voices
+        run: bash "$SKILL/scripts/setup.sh" --voices "$SKILL/examples/kits/northwind"
+      - name: Voice and render a short composition
+        run: |
+          set -euo pipefail
+          S="$SKILL/scripts"; W="$RUNNER_TEMP/script-mode"; mkdir -p "$W"
+          printf 'Keeper: Local voices stay on this machine.\nPip: And every word gets its own time!\n' > "$W/input.txt"
+          python3 "$S/speak.py" "$W/input.txt" "$W" --align-model tiny
+          duration=$(python3 -c 'import json; speech=json.load(open("'$W'/speech.json")); print(max(line["e"] for line in speech) + 1.5)')
+          python3 "$S/fill_template.py" "$W" "$duration" --brand "$SKILL/examples/kits/northwind" --template minimal
+          node "$S/render.js" check "$W/index.html"
+          node "$S/render.js" cues "$W/index.html" "$W/cues.json"
+          python3 "$S/synth_audio.py" "$W/cues.json" "$duration" "$W" --template minimal
+          bash "$S/render-chunks.sh" "$W/index.html" "$W" "$duration" "$W/voice.wav" "$W/out.mp4"
+          ffmpeg -v error -y -ss 1 -i "$W/out.mp4" -frames:v 1 "$W/verify.jpg"
+          ffprobe -v error -show_entries format=duration,size -of json "$W/out.mp4"
+          test -s "$W/verify.jpg"
+      - name: Keep the voiced smoke result
+        uses: actions/upload-artifact@v7
+        with:
+          name: script-mode-smoke
+          path: |
+            ${{ runner.temp }}/script-mode/out.mp4
+            ${{ runner.temp }}/script-mode/verify.jpg
+            ${{ runner.temp }}/script-mode/speech.json
+          if-no-files-found: error
+          retention-days: 7
