@@ -34,7 +34,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "20"
 
       - name: Validate every JSON file
         run: |
@@ -214,7 +214,7 @@ jobs:
           done
 
       - name: Install the test dependencies
-        run: pip install numpy
+        run: pip install numpy==2.3.5
 
       - name: Run the unit tests
         run: python3 -m unittest discover -s "$SKILL/tests" -t "$SKILL"
@@ -243,8 +243,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
 
       - name: Install Python dependencies
-        # PyAV 19 breaks faster-whisper 1.2.1 (metadata_errors); same cap as setup.sh
-        run: pip install faster-whisper 'av<19' numpy
+        run: pip install -r "$SKILL/scripts/requirements/core.txt"
 
       # setup.sh fills these; keyed on what decides their contents so a stale hit is impossible
       - name: Cache setup.sh downloads
@@ -254,7 +253,7 @@ jobs:
             ${{ env.SKILL }}/scripts/node_modules
             ${{ env.SKILL }}/assets
             ~/.cache/ms-playwright
-          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
+          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
 
       - name: Cache the whisper model
         uses: actions/cache@v6
@@ -533,6 +532,21 @@ jobs:
           actual=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$W/chunked.mp4")
           python3 -c "import sys; a=$actual; sys.exit(0 if abs(a - $DURATION) < 0.05 else '::error::chunked duration differs')"
 
+      - name: Changed compositions invalidate stale chunks
+        run: |
+          set -euo pipefail
+          S="$SKILL/scripts"; W="$RUNNER_TEMP/smoke/work"
+          before=$(md5sum "$W/chunks/chunk-000.mp4" | cut -d' ' -f1)
+          python3 - "$W/index.html" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          text = path.read_text()
+          path.write_text(text.replace("</head>", "<style>.xl{filter:invert(1)}</style></head>"))
+          PY
+          bash "$S/render-chunks.sh" --chunk 3 "$W/index.html" "$W" "$DURATION" "$RUNNER_TEMP/smoke/clip.wav" "$W/chunked.mp4"
+          after=$(md5sum "$W/chunks/chunk-000.mp4" | cut -d' ' -f1)
+          [[ "$before" != "$after" ]] || { echo "::error::edited shot left stale video in chunk-000"; exit 1; }
+
       # Long-form chapters each synthesize their slice of one bed; laid end to end they must be the whole bed, with no dip at a join
       - name: Long-form music runs on across chapters
         run: |
@@ -751,7 +765,7 @@ jobs:
             brew install ffmpeg-full
           fi
           "$(brew --prefix python@3.12)/bin/python3.12" -m venv "$HOME/.venvs/shenghua"
-          "$HOME/.venvs/shenghua/bin/pip" install faster-whisper 'av<19' numpy
+          "$HOME/.venvs/shenghua/bin/pip" install -r "$SKILL/scripts/requirements/core.txt"
           echo "$HOME/.venvs/shenghua/bin" >> "$GITHUB_PATH"
 
       - name: Cache setup.sh downloads
@@ -761,7 +775,7 @@ jobs:
             ${{ env.SKILL }}/scripts/node_modules
             ${{ env.SKILL }}/assets
             ~/Library/Caches/ms-playwright
-          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
+          key: vendor-${{ runner.os }}-${{ hashFiles('skills/shenghua/scripts/package-lock.json', 'skills/shenghua/scripts/assets.lock.json', 'skills/shenghua/scripts/setup.sh', 'skills/shenghua/templates/templates.json', 'skills/shenghua/brand.example.json', 'skills/shenghua/scripts/brand_kit.py', 'skills/shenghua/examples/kits/**') }}
 
       - name: Cache the whisper model
         uses: actions/cache@v6

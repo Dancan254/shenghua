@@ -86,6 +86,26 @@ CHUNKS_DIR="$WORK/chunks"
 mkdir -p "$CHUNKS_DIR"
 (( PNG )) && mkdir -p "$WORK/frames"
 
+FINGERPRINT=$(python3 "$SCRIPTS_DIR/render_fingerprint.py" "$HTML" "$WORK" "$OUT" "$SCRIPTS_DIR" "$(python3 -c '
+import json, os, sys
+print(json.dumps({
+    "duration": sys.argv[1], "fps": 30, "chunk_frames": int(sys.argv[2]),
+    "blur": sys.argv[3], "resolution": sys.argv[4], "quality": os.environ.get("VV_QUALITY", "high"),
+    "blur_samples": os.environ.get("VV_BLUR_SAMPLES", ""), "png_path": sys.argv[5],
+    "codec": "libx264", "preset": "slow", "crf": 16, "maxrate_kbps": int(sys.argv[6]),
+    "bufsize_kbps": int(sys.argv[7]), "pixel_format": "yuv420p", "colour": "bt709", "aq_mode": 3
+}))' "$DURATION" "$CHUNK_FRAMES" "$BLUR" "$SCALE" "$PNG" "$MAXRATE_KBPS" "$BUFSIZE_KBPS")")
+FINGERPRINT_FILE="$CHUNKS_DIR/render-fingerprint"
+shopt -s nullglob
+EXISTING_CHUNKS=("$CHUNKS_DIR"/chunk-*.mp4)
+shopt -u nullglob
+if (( ${#EXISTING_CHUNKS[@]} > 0 )) && { [[ ! -f "$FINGERPRINT_FILE" ]] || [[ "$(cat "$FINGERPRINT_FILE")" != "$FINGERPRINT" ]]; }; then
+  echo "render inputs or settings changed — invalidating all existing chunks"
+  rm -f "$CHUNKS_DIR"/chunk-*.mp4 "$CHUNKS_DIR"/chunk-*.tmp.mp4 "$CHUNKS_DIR/video.mp4" "$CHUNKS_DIR/concat.txt"
+fi
+printf '%s\n' "$FINGERPRINT" > "$FINGERPRINT_FILE.part"
+mv "$FINGERPRINT_FILE.part" "$FINGERPRINT_FILE"
+
 # A finished chunk has exactly its frames in the container; a killed encode leaves fewer and is redone
 chunk_ok() {
   [[ -f "$1" ]] || return 1

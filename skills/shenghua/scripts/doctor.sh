@@ -64,13 +64,13 @@ fi
 if (( PYTHON_AVAILABLE )) && python3 -c "import numpy" 2>/dev/null; then
   ok "numpy importable"
 else
-  missing "numpy — run: python3 -m pip install numpy"
+  missing "numpy — run: python3 -m pip install -r $SCRIPTS_DIR/requirements/core.txt"
 fi
 
 if (( PYTHON_AVAILABLE )) && python3 -c "import faster_whisper" 2>/dev/null; then
   ok "faster_whisper importable"
 else
-  missing "faster-whisper — run: python3 -m pip install faster-whisper 'av<19'"
+  missing "faster-whisper — run: python3 -m pip install -r $SCRIPTS_DIR/requirements/core.txt"
 fi
 
 if command -v ffmpeg >/dev/null 2>&1; then
@@ -87,15 +87,15 @@ fi
 
 NODE_OK=0
 if command -v node >/dev/null 2>&1; then
-  if NODE_VERSION=$(node -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 18) process.exit(1); console.log(process.versions.node);' 2>/dev/null); then
+  if NODE_VERSION=$(node -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 20) process.exit(1); console.log(process.versions.node);' 2>/dev/null); then
     NODE_OK=1
     ok "node $NODE_VERSION"
   else
     NODE_VERSION=$(node -v 2>/dev/null) || NODE_VERSION="unknown version"
-    missing "node >= 18 (got $NODE_VERSION) — install Node.js 18 or newer"
+    missing "node >= 20 (got $NODE_VERSION) — Playwright 1.63.0 requires Node.js 20 or newer"
   fi
 else
-  missing "node >= 18 — install Node.js 18 or newer"
+  missing "node >= 20 — install Node.js 20 or newer"
 fi
 
 if [[ -d "$SCRIPTS_DIR/node_modules/playwright-core" ]]; then
@@ -141,7 +141,7 @@ JS
     missing "Chromium — run: $SETUP"
   fi
 else
-  missing "Chromium — install node >= 18 and playwright-core, then run: $SETUP"
+  missing "Chromium — install node >= 20 and playwright-core, then run: $SETUP"
 fi
 
 if [[ -s "$ASSETS_DIR/gsap.min.js" ]]; then

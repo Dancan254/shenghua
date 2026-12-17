@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Dancan254/shenghua/blob/main/skills/shenghua/scripts/shots.schema.json",
+  "title": "Shenghua declarative shot plan",
+  "type": "object",
+  "required": ["version", "shots"],
+  "properties": {
+    "version": {"const": 1},
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "in", "out", "block"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
+          "in": {"type": "number", "minimum": 0},
+          "out": {"type": "number", "exclusiveMinimum": 0},
+          "block": {"enum": ["slam", "highlight-box", "counter", "terminal", "quote", "photo", "clip", "broll", "face", "lower-third", "outro", "host", "doc-card", "pill", "lane", "raw"]},
+          "text": {"type": "string"},
+          "enter": {"enum": ["whip", "whipUp", "zoom", "fade", "soft", "slide", "wipe", "iris", "flash", "glitch", "bounce", "flip", "roll", "cut"]},
+          "layout": {"enum": ["auto", "full", "split-left", "split", "split-right", "close", "pip-br", "pip-bl", "pip-tr", "pip-tl", "cut"]},
+          "captions": {"enum": ["on", "off"], "default": "on"},
+          "assets": {"type": "array", "items": {"type": "string"}},
+          "sound": {"type": "array", "items": {"type": "object", "required": ["type", "t"]}},
+          "params": {"type": "object"},
+          "markup": {"type": "string"},
+          "timeline": {"type": "string"}
+        }
+      }
+    }
+  }
+}

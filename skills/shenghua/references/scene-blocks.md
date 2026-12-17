@@ -41,6 +41,9 @@ instead: `long-form.md` → *Pacing*.
 | `iris` | circle opening from the centre | focusing on one person or thing |
 | `flash` | white flash cut | a sudden turn, "and then…" |
 | `glitch` | jitter + colour shift + buzz | failures, hacks, retro beats |
+| `bounce` | drops in with a physical bounce and landing pop | playful reveals, mascot and list entries |
+| `flip` | rotates in around the vertical axis with a whoosh | two-sided explanations, myths versus facts |
+| `roll` | rolls in from the left with a slight turn | incoming items, energetic chapter changes |
 | `cut` | hard cut, even when the theme has a default entry | overriding the theme |
 
 Omitting `enter` uses the theme's default (`templates.json` → `motion.enter`): hard cut for

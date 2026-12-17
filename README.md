@@ -51,9 +51,9 @@ once, and shows you a brand board and a shot list before anything renders. The f
 - **Word-level captions** with a highlight box that follows the word being spoken — word-by-word pop,
   rise or fade motion depending on the theme, with keyword words landing in the accent colour
 - **A new shot every 1–4 seconds**, cut on the word, not the sentence
-- **Spring-physics motion**: `slam`/`pop`/`rise` take a `"spring"` ease, and `punchIn()`/`punchPulse()`
-  add Submagic-style push-ins and snap-zooms on emphasis beats — all deterministic, all pure functions of
-  the timeline
+- **Spring-physics motion**: `slam`/`pop`/`rise` take a `"spring"` ease, `bounce`/`flip`/`roll`
+  add three more shot entries, and `punchIn()`/`punchPulse()` add push-ins and snap-zooms on emphasis
+  beats — all deterministic, all pure functions of the timeline
 - **Long-form YouTube videos too**: record and build a 30-minute explainer chapter by chapter, each one
   its own small project, then `assemble.py` joins them with one loudness pass, merged captions and
   ready-to-paste YouTube chapter timestamps. Diagrams hold and evolve instead of cutting every few
@@ -98,7 +98,8 @@ once, and shows you a brand board and a shot list before anything renders. The f
 - **No recording? Script mode**: give it a topic ("explain Kafka with cartoon characters") and the agent
   writes an analogy-driven explainer, voices each character offline (a warm teacher, a squeaky
   sidekick), and animates original cartoon hosts who talk when their lines play, with speech bubbles,
-  term labels and tokens flying into queues. `setup.sh --voices` installs the voice model once
+  term labels and tokens flying into queues. `setup.sh --voices` installs twelve rotating Kokoro voices
+  once; an optional loopback VoiceStudio app adds consented local voice profiles without uploading the script
 - **Optional face-cam bookends**: film the script on your phone in one take; your opening line and
   sign-off stay on camera and everything between is animated
 - **Presenter mode for green-screen talks**: the speaker is keyed out and stays on screen in your brand's
@@ -106,6 +107,11 @@ once, and shows you a brand board and a shot list before anything renders. The f
   bubbles — or parked in one position you choose — while panels, checklists and diagrams build beside
   them. Dead air is trimmed, 4K takes are scaled and any frame rate converted automatically; keying
   measures the screen itself and resumes if interrupted
+- **Validated shot plans and automation**: optional `shots.json` compiles catalogue blocks into the same
+  deterministic engine; `jobs.py` controls long local steps, and `mcp_server.py` offers an optional
+  root-scoped MCP stdio adapter ([guide](skills/shenghua/references/mcp.md))
+- **Safe resume and reproducible setup**: changed visual inputs automatically invalidate stale render
+  chunks; pinned Python/Node dependencies and sha256-locked assets make clean installs repeatable
 - **QA gates**: the agent reviews a contact sheet of every shot before the full render, and checks the
   encoded file, not just the preview
 
@@ -128,7 +134,7 @@ transcript.txt ── you proofread ──► build_captions.py
   │
   ▼  find_media.py        photos + clip sections from licensed sources, the web and YouTube, credits.json
   ▼  extract_clip.sh      clips → frames numbered by edit frame (+ clip audio)
-  ▼  fill_template.py + the agent authors the scenes (HTML + GSAP)
+  ▼  fill_template.py + validated shots.json or hand-authored scenes (HTML + GSAP)
   │
   ▼  render.js stills → contact-sheet.sh → the agent reviews, fixes, repeats
   │
@@ -151,7 +157,7 @@ always produces the same video, however slow the machine.
 | | |
 |---|---|
 | A coding agent: [Claude Code](https://claude.com/claude-code), [Kimi Code CLI](https://www.kimi.com/code), Codex CLI, Cursor, Gemini CLI, [OpenCode](https://opencode.ai), or any agent that runs shell commands | runs the skill |
-| Node 18+ | frame rendering |
+| Node 20+ | frame rendering |
 | Python 3.10+ with `faster-whisper` and `numpy` | transcription and sound synthesis |
 | FFmpeg | mixing and encoding |
 | `yt-dlp` *(optional)* + `node` or `deno` | YouTube and other video pages; the JS runtime solves YouTube's download challenge |
@@ -161,7 +167,7 @@ always produces the same video, however slow the machine.
 Runs on macOS and Linux. On Windows, run your agent inside WSL: the scripts are bash.
 
 ```bash
-pip install faster-whisper 'av<19' numpy
+pip install -r skills/shenghua/scripts/requirements/core.txt
 # macOS: brew install ffmpeg node   ·   Debian/Ubuntu: sudo apt install ffmpeg nodejs npm
 # macOS presenter mode needs libwebp, dropped from Homebrew's core ffmpeg:
 # brew install ffmpeg-full

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "shots": [
+    {
+      "id": "hook",
+      "in": 0,
+      "out": 2,
+      "block": "slam",
+      "text": "KAFKA",
+      "enter": "bounce",
+      "captions": "off",
+      "params": {"at": 0.4, "power": 1.1, "style": "top:700px;font-size:240px"}
+    },
+    {
+      "id": "partitions",
+      "in": 2,
+      "out": 4,
+      "block": "counter",
+      "text": "partitions",
+      "enter": "flip",
+      "params": {"from": 0, "to": 12, "style": "top:700px;font-size:240px"}
+    },
+    {
+      "id": "takeaway",
+      "in": 4,
+      "out": 6,
+      "block": "quote",
+      "text": "Scale the work, not the consumers.",
+      "enter": "roll",
+      "params": {"cite": "Shenghua", "style": "top:420px"}
+    }
+  ]
+}

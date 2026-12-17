@@ -20,6 +20,9 @@ skills/shenghua/
 │   ├── scene-blocks.md          scene catalogue, pacing rules, sound cues, safe zones
 │   ├── presenter.md             presenter mode: keying, layouts, speaker position, pacing
 │   ├── long-form.md             long form: chapter projects, holds, captions off, landscape zones, assembly
+│   ├── declarative.md           optional versioned shots.json plans compiled into the standard engine
+│   ├── jobs.md                  local start/status/logs/cancel control for long steps
+│   ├── mcp.md                   optional stdio MCP adapter over the same validated APIs
 │   ├── face-bookends.md         bookends mode: face shots, [FACE]/[VOICE] sections, extract_face.sh
 │   ├── brand-kits.md            creating and managing kits, the kits folder, the brand board, glyphs
 │   └── explainers.md            script mode: explainer shape, analogy, cast, script format, voices
@@ -29,9 +32,12 @@ skills/shenghua/
 │   ├── sounds.json              CC0 sound packs (audio.pack) and the music library (audio.music): archive URLs, sha256, files
 │   ├── templates.json           theme catalogue: canvas (dark/light), mood, extra fonts, motion profile
 │   └── themes/                  shared.css (kit tokens, backgrounds, people/footage blocks) + one CSS per theme
-├── tests/                       unittest suite (numpy only), run from the repo root
+├── tests/                       unittest suite (numpy; synthetic ffmpeg tests skip without it), run from the repo root
 └── scripts/
-    ├── setup.sh                 dependency check, playwright-core + Chromium, GSAP, fonts; --voices, --vision, --enhance
+    ├── setup.sh                 dependency check, locked npm/assets, Chromium, GSAP, fonts; --voices, --vision, --enhance
+    ├── setup_assets.py          assets.lock.json hashes, atomic downloads, offline cache reuse
+    ├── assets.lock.json         reviewed versions and sha256 for GSAP, theme fonts, Kokoro and YuNet
+    ├── requirements/            pinned core, voices, vision and enhance Python dependency sets
     ├── doctor.sh                install health check: required + optional pieces, kit fonts; names the fix, exit 1 on gaps
     ├── make.sh                  fast path: prepare (doctor+transcribe+trim+theme suggestions) / finish (render+deliver+verify)
     ├── suggest_theme.py         ranks themes for a mode/topic from templates.json, deterministic
@@ -45,7 +51,10 @@ skills/shenghua/
     ├── build_captions.py        applies fixes.json → words.js + captions.srt/vtt; --from-srt re-imports externally edited captions
     ├── brand_kit.py             kit validation, colour derivation, contrast/glyph report, kits folder, per-kit install
     ├── init_kit.py              answers or client files → a kit in the kits folder; --from converts a version-1 brand.json
-    ├── fill_template.py         kit + theme + geometry + duration → work/index.html (or board.html); keeps authored shots; --energy, --captions, --platform
+    ├── fill_template.py         kit + theme + geometry + duration → work/index.html (or board.html); keeps authored shots; --shots, --energy, --captions, --platform
+    ├── shots.py                 validates shots.schema.json and compiles catalogue/raw shots into the standard engine
+    ├── jobs.py                  allowlisted local jobs: atomic state, JSON events, logs, duplicate lock, group cancel
+    ├── mcp_server.py            optional root-scoped stdio MCP tools over doctor, pipeline, shots, jobs and delivery
     ├── extract_face.sh          to-camera video → face/fNNNNN.jpg, numbered by edit frame
     ├── face_zones.py            optional YuNet face boxes from face/ frames → facezones.js for overlap checks
     ├── find_media.py            photo/video search (Commons, Openverse, Archive, Pexels, web, YouTube) + credits.json
@@ -53,7 +62,8 @@ skills/shenghua/
     ├── extract_clip.sh          fetched clip → clips/<name>/fNNNNN.jpg (+ clips/<name>.wav)
     ├── render.js                stills | frames | stream | cues | check | board, driven by window.renderAt(t)
     ├── render-frames.sh         parallel frame rendering, resumable; --resolution 4k, --blur, --force
-    ├── render-chunks.sh         default for finals: streams frames into the encoder in chunks, resumable, no frames directory
+    ├── render_fingerprint.py    hashes visual inputs/settings so chunk resume never reuses stale video
+    ├── render-chunks.sh         default for finals: streams frames into the encoder in chunks, fingerprinted resume, no frames directory
     ├── preview.py               serve a work dir with a browser shell: play/scrub/click-to-seek around renderAt; --check self-tests headless
     ├── contact-sheet.sh         stills → one review image
     ├── synth_audio.py           cues.json + the kit's audio block → sfx.wav + music.wav + mix.json (+ duck envelope from words.js)
@@ -139,6 +149,12 @@ names, breaks this.
    `frames`, `check` and `board`, and exits 1 if one has no face: a lost font otherwise renders silently in
    a lookalike with different spacing, which no one notices until the captions shift. `check` also flags
    single characters no kit face covers, unless the kit's `fonts.fallback` marks them deliberate.
+16. **Chunk resume is fingerprinted.** `render-chunks.sh` reuses complete chunks only when the composition,
+   local visual assets, renderer and video settings match `render_fingerprint.py`. Any mismatch invalidates
+   the chunk set automatically; `--force` remains the manual escape hatch.
+17. **Job state is atomic and writers are exclusive.** `jobs.py` holds one lock per work directory and step,
+   records reconnectable state, and cancels the whole process group. MCP exposes only these validated
+   operations inside explicit filesystem roots, never an arbitrary shell.
 
 ## Conventions
 

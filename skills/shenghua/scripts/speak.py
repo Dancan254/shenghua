@@ -21,6 +21,9 @@ aligned with faster-whisper, so the script's own words get the times they are sp
 The voice model downloads once with setup.sh --voices; after that it runs offline. The alignment
 model is any faster-whisper name or a local CTranslate2 folder; --device/--compute-type and the
 "whisper" section of ~/.config/shenghua/config.json apply to it as in transcribe.py.
+
+A cast entry {"engine":"voicestudio","voice":"profile id"} uses a consented profile from the
+user's loopback VoiceStudio app; other speakers stay on Kokoro. See references/explainers.md.
 """
 
 import argparse
@@ -32,6 +35,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import wave
 from pathlib import Path
 
@@ -102,6 +108,12 @@ DEFAULT_VOICES = [
     {"voice": "bf_emma"},
     {"voice": "am_fenrir"},
     {"voice": "af_nova"},
+    {"voice": "af_bella"},
+    {"voice": "bf_isabella"},
+    {"voice": "bm_george"},
+    {"voice": "bm_daniel"},
+    {"voice": "af_sarah"},
+    {"voice": "am_eric"},
 ]
 SPEAKER = re.compile(r"^([A-Za-z][\w'-]*(?: [A-Za-z][\w'-]*)?)\s*:\s*(.+)$")
 PAUSE = re.compile(r"^\(pause\s+([0-9.]+)\)$", re.I)
@@ -148,17 +160,65 @@ def trim(audio, threshold=0.01):
     return audio[max(0, loud[0] - 400): loud[-1] + 800]
 
 
-def to_48k(audio, sr, pitch):
-    # ffmpeg resamples and pitch-shifts in one pass; pitch keeps the pace close to natural
+def file_to_48k(src, sr, pitch):
     with tempfile.TemporaryDirectory() as tmp:
-        src, dst = Path(tmp) / "in.wav", Path(tmp) / "out.wav"
-        write_wav(src, audio, sr)
+        dst = Path(tmp) / "out.wav"
         chain = f"aresample={SR_OUT}"
         if pitch != 1.0:
             chain = f"asetrate={int(sr * pitch)},aresample={SR_OUT},atempo={1 / pitch * 1.08:.4f}"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", chain, "-ac", "1", str(dst)], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", chain, "-ac", "1", "-c:a", "pcm_s16le", str(dst)], check=True)
         with wave.open(str(dst)) as handle:
             return np.frombuffer(handle.readframes(handle.getnframes()), dtype=np.int16).astype(np.float32) / 32767
+
+
+def to_48k(audio, sr, pitch):
+    # ffmpeg resamples and pitch-shifts in one pass; pitch keeps the pace close to natural
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "in.wav"
+        write_wav(src, audio, sr)
+        return file_to_48k(src, sr, pitch)
+
+
+class VoiceStudio:
+    def __init__(self, url):
+        if not isinstance(url, str):
+            raise ValueError("VoiceStudio URL must be a loopback HTTP string")
+        self.url = url.rstrip("/")
+        parsed = urllib.parse.urlparse(self.url)
+        if parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+            raise ValueError("VoiceStudio URL must use a loopback HTTP address such as http://localhost:3900")
+        self.key = os.environ.get("VOICESTUDIO_API_KEY")
+
+    def request(self, path, data=None):
+        headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        return urllib.request.Request(self.url + path, data=data, headers=headers)
+
+    def get(self, path):
+        with urllib.request.urlopen(self.request(path), timeout=10) as response:
+            return response.read()
+
+    def check(self, voice):
+        try:
+            self.get("/health")
+            listing = json.loads(self.get("/v1/audio/voices"))
+        except (urllib.error.URLError, OSError, ValueError) as error:
+            return f"VoiceStudio is not reachable at {self.url} ({error})"
+        voices = listing.get("voices", []) if isinstance(listing, dict) else []
+        known = {str(item.get("voice_id") or item.get("id") or item.get("name")) for item in voices if isinstance(item, dict)}
+        known.update(str(item) for item in voices if isinstance(item, str))
+        if voice not in known:
+            return f"VoiceStudio at {self.url} has no voice profile '{voice}'"
+        return None
+
+    def speak(self, text, voice, model, speed):
+        body = json.dumps({"model": model, "voice": voice, "input": text, "response_format": "wav", "speed": speed}).encode()
+        with urllib.request.urlopen(self.request("/v1/audio/speech", body), timeout=600) as response:
+            data = response.read()
+        if data[:4] != b"RIFF":
+            raise RuntimeError(f"VoiceStudio returned no WAV audio: {data[:200]!r}")
+        return data
 
 
 def word_times(words, s, e):
@@ -279,16 +339,6 @@ def main() -> int:
         print(f"No such script: {args.script}", file=sys.stderr)
         print("Next: write the script as 'Name: line' lines and pass its path", file=sys.stderr)
         return 1
-    try:
-        from kokoro_onnx import Kokoro
-    except ImportError:
-        print("kokoro-onnx is not installed", file=sys.stderr)
-        print("Next: run setup.sh --voices", file=sys.stderr)
-        return 1
-    if not (MODEL_DIR / MODEL).is_file() or not (MODEL_DIR / VOICES).is_file():
-        print(f"Voice model missing in {MODEL_DIR}", file=sys.stderr)
-        print("Next: run setup.sh --voices (downloads ~350 MB once)", file=sys.stderr)
-        return 1
     cast = {}
     if args.cast:
         try:
@@ -312,12 +362,49 @@ def main() -> int:
         print("Next: write lines as 'Name: what they say'", file=sys.stderr)
         return 1
 
-    tts = Kokoro(str(MODEL_DIR / MODEL), str(MODEL_DIR / VOICES))
-    available = set(tts.get_voices())
     for i, who in enumerate(speakers):
         cast.setdefault(who, DEFAULT_VOICES[i % len(DEFAULT_VOICES)])
-        if cast[who].get("voice") not in available:
-            print(f"Unknown voice '{cast[who].get('voice')}' for {who}", file=sys.stderr)
+        if not isinstance(cast[who], dict):
+            print(f"Cast entry for {who} must be an object", file=sys.stderr)
+            print("Next: use {\"voice\": \"af_heart\"} or a VoiceStudio engine entry", file=sys.stderr)
+            return 1
+
+    tts, studios = None, {}
+    if any(cast[who].get("engine", "kokoro") == "kokoro" for who in speakers):
+        try:
+            from kokoro_onnx import Kokoro
+        except ImportError:
+            print("kokoro-onnx is not installed", file=sys.stderr)
+            print("Next: run setup.sh --voices", file=sys.stderr)
+            return 1
+        if not (MODEL_DIR / MODEL).is_file() or not (MODEL_DIR / VOICES).is_file():
+            print(f"Voice model missing in {MODEL_DIR}", file=sys.stderr)
+            print("Next: run setup.sh --voices (downloads ~350 MB once)", file=sys.stderr)
+            return 1
+        tts = Kokoro(str(MODEL_DIR / MODEL), str(MODEL_DIR / VOICES))
+    available = set(tts.get_voices()) if tts else set()
+    for who in speakers:
+        spec = cast[who]
+        engine = spec.get("engine", "kokoro")
+        if engine == "voicestudio":
+            try:
+                url = spec.get("url", "http://localhost:3900")
+                studios.setdefault(url, VoiceStudio(url))
+            except ValueError as error:
+                print(f"{error} (speaker {who})", file=sys.stderr)
+                print("Next: use the VoiceStudio loopback address; remote URLs would break local-only privacy", file=sys.stderr)
+                return 1
+            problem = studios[url].check(spec.get("voice", ""))
+            if problem:
+                print(f"{problem} (speaker {who})", file=sys.stderr)
+                print("Next: open VoiceStudio, create a consented voice profile, and put its voice_id in the cast file")
+                return 1
+        elif engine != "kokoro":
+            print(f"Unknown engine '{engine}' for {who}", file=sys.stderr)
+            print('Next: use "kokoro" or "voicestudio"', file=sys.stderr)
+            return 1
+        elif spec.get("voice") not in available:
+            print(f"Unknown voice '{spec.get('voice')}' for {who}", file=sys.stderr)
             print(f"Next: pick one of {', '.join(sorted(available))}", file=sys.stderr)
             return 1
 
@@ -351,8 +438,24 @@ def main() -> int:
             continue
         who, text = a, b
         spec = cast[who]
-        audio, sr = tts.create(text, voice=spec["voice"], speed=float(spec.get("speed", 1.0)), lang=spec.get("lang", "en-us"))
-        audio = to_48k(trim(np.asarray(audio, dtype=np.float32)), sr, float(spec.get("pitch", 1.0)))
+        speed, pitch = float(spec.get("speed", 1.0)), float(spec.get("pitch", 1.0))
+        if spec.get("engine") == "voicestudio":
+            try:
+                data = studios[spec.get("url", "http://localhost:3900")].speak(
+                    text, spec["voice"], spec.get("model", "tts-1"), speed)
+                with tempfile.TemporaryDirectory() as tmp:
+                    src = Path(tmp) / "voicestudio.wav"
+                    src.write_bytes(data)
+                    with wave.open(str(src)) as handle:
+                        sr = handle.getframerate()
+                    audio = trim(file_to_48k(src, sr, pitch))
+            except (urllib.error.URLError, OSError, RuntimeError, wave.Error, subprocess.CalledProcessError) as error:
+                print(f"VoiceStudio failed on {who}'s line \"{text[:50]}\": {error}", file=sys.stderr)
+                print("Next: check the local app, model licence and profile, then re-run speak.py", file=sys.stderr)
+                return 1
+        else:
+            audio, sr = tts.create(text, voice=spec["voice"], speed=speed, lang=spec.get("lang", "en-us"))
+            audio = to_48k(trim(np.asarray(audio, dtype=np.float32)), sr, pitch)
         d = len(audio) / SR_OUT
         line = {"i": len(speech), "who": who, "s": round(t, 3), "e": round(t + d, 3), "text": text}
         speech.append(line)
@@ -386,7 +489,9 @@ def main() -> int:
             handle.write(f"[{phrase[0]['s']:.2f}] " + " ".join(f"{w['t']}@{w['s']:.2f}" for w in phrase) + "\n")
 
     end = speech[-1]["e"]
-    voices = " · ".join(f"{w}={cast[w]['voice']}" + (f"@{cast[w]['pitch']}" if cast[w].get("pitch") else "") for w in speakers)
+    voices = " · ".join(f"{w}={cast[w]['voice']}" +
+                        (" (VoiceStudio)" if cast[w].get("engine") == "voicestudio" else "") +
+                        (f"@{cast[w]['pitch']}" if cast[w].get("pitch") else "") for w in speakers)
     if aligner is None:
         timing = "estimated word times (--no-align)"
     else:
