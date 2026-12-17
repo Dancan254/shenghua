@@ -2,7 +2,7 @@
 name: shenghua
 description: "Turn a voice note, a talking-head or green-screen video, or a written topic into a fully animated, brand-styled video — local word-level transcription, a timed shot list, kinetic typography, camera moves, licensed photos and clips of the people and products it mentions, synthesized sound design and a voice-ducked music bed, rendered as a 1080x1920 Short (or 1920x1080, 1080x1080, 1080x1350), with long-form YouTube videos built chapter by chapter. A to-camera take keeps the opening line and sign-off on camera; a green-screen talk keeps the keyed presenter on screen throughout; a bare topic gets an explainer script voiced with one offline voice per cartoon character, acted out by animated hosts. Use when asked to make a video from audio or a voice note, animate a narration, edit a to-camera or green-screen talk, make a Short or reel, explain a topic with cartoon characters, or build a YouTube video from chapters."
 license: MIT
-compatibility: "Requires bash, Python 3.10+, Node 18+ and ffmpeg on macOS or Linux (WSL on Windows). First run downloads Chromium, GSAP and fonts; transcription, rendering and encoding then run fully local and offline."
+compatibility: "Requires bash, Python 3.10+, Node 20+ and ffmpeg on macOS or Linux (WSL on Windows). First run downloads Chromium, GSAP and fonts; transcription, rendering and encoding then run fully local and offline."
 ---
 
 # Shenghua 声画
@@ -50,6 +50,8 @@ work="<output dir>/<slug>/work"
 ```
 
 Pick the defaults and proceed. Don't interrogate — the kit question above is the one exception. In script mode there is no file to check; go to Step 1b after setup. If the audio or video path is missing or not a file, say so and stop. With a `video`, pass it wherever a step takes `<audio>`; ffmpeg reads the voice from its audio track.
+
+MCP-only clients can use the optional local stdio adapter in `references/mcp.md`; it wraps the same job and validation APIs and changes no approval or privacy boundary.
 
 **Fast path.** Two commands wrap the mechanical ends of the workflow, leaving the creative middle (shot list, media, composition) to you:
 
@@ -103,7 +105,7 @@ Writes `words.json` (every word with start/end) and `transcript.txt` — one phr
 
 `--model` takes any faster-whisper name (`tiny` … `large-v3-turbo`) or a local CTranslate2 folder; `--device auto|cpu|cuda` and `--compute-type int8|float16|float32` control where it runs (a GPU is several times faster than CPU; larger models trade speed and disk for accuracy). Defaults come from `~/.config/shenghua/config.json` (`{"whisper": {"model": …, "device": …, "compute_type": …}}`; `VV_CONFIG` points at another file), then the built-ins.
 
-Run it in the background for anything over two minutes; never wait silently — the first run downloads the model and may sit at low CPU for a few minutes. **Long steps outlast shell time limits:** transcribing, keying, rendering and encoding can each outrun an agent's command timeout. Start them detached and poll the log: `nohup <command> > "$work"/<step>.log 2>&1 &`, then read the log until it prints its `Next:` line. `key_greenscreen.py` and `render-frames.sh` both resume where they stopped: re-run the same command.
+Run it in the background for anything over two minutes; never wait silently — the first run downloads the model and may sit at low CPU for a few minutes. **Long steps outlast shell time limits:** use `scripts/jobs.py start "$work" transcribe <audio> --model small`, then its `status`/`logs`/`cancel` commands (`references/jobs.md`); the same controller handles keying, rendering and encoding with atomic state and process-group cancellation. The older `nohup <command> > "$work"/<step>.log 2>&1 &` path remains available. `key_greenscreen.py` and `render-frames.sh` both resume where they stopped: re-run the same command.
 
 ## Step 2a — Trim the take (every mode with a recording)
 
@@ -155,6 +157,8 @@ Writes `<work>/words.js`, plus `captions.srt` and `captions.vtt` from the same p
 Captions edited elsewhere (a subtitle editor, YouTube's editor) come back with `python3 SKILL_DIR/scripts/build_captions.py "$work" --from-srt edited.srt`: the SRT's text replaces the matched phrases — unchanged words keep their exact times, replacements interpolate — and `words.js`/SRT/VTT are rewritten. SRT text wins over `fixes.json` for matched phrases.
 
 ## Step 4 — Shot list (confirm before building)
+
+For catalogue-based scenes, an optional versioned `shots.json` can validate and compile the plan into the normal composition (`references/declarative.md`); hand-authored HTML/GSAP remains available, including the `raw` escape hatch.
 
 Load `references/scene-blocks.md`. Write a shot table — one row per shot, cut on word times:
 
@@ -287,6 +291,7 @@ You cannot hear the result. Say so in the report and ask the user to listen.
 **Anything over about a minute: render with `render-chunks.sh`** — it renders and encodes in ~30 s chunks, streaming each chunk's frames straight from Chromium into the encoder, so no frames directory ever exists and peak scratch is just the chunk mp4s no matter how long the video is (the old whole-frames path needs ~1.4 MB × frames: 18 GB for a 7-minute 1080p video, ~70 GB at 4K — pass `--png` only when you need PNG frames on disk for debugging, e.g. contact sheets or re-rendering a single frame by number). A killed run resumes at the first missing chunk:
 
 ```bash
+# Resume requires the composition, local visual assets and video settings fingerprint to match
 bash SKILL_DIR/scripts/render-chunks.sh [--blur 4] [--resolution 4k] [--chunk 30] [--music file] \
   "$work"/index.html "$work" <duration> <audio> "$out"
 ```
@@ -406,6 +411,7 @@ Next: preview it on a phone, then post it with the credits in the description
 | `missing frame face/… ` or `clips/…` stops the render | a `faceCam()` / `clip()` range is wider than the extracted one | re-run `extract_face.sh` / `extract_clip.sh` with that shot's in/out |
 | YouTube fetch crawls or fails with a challenge warning | no JS runtime, or yt-dlp is out of date | needs `node` or `deno` on PATH; `pipx upgrade yt-dlp` |
 | `kokoro-onnx is not installed` / `Voice model missing` / `Cannot load the 'base' alignment model` | script mode set up without voices, or offline before the models were fetched | `setup.sh --voices` (online, once) |
+| `VoiceStudio is not reachable` / `has no voice profile` | optional local cloned voice is not running or the cast's `voice_id` is wrong | open VoiceStudio, create a consented profile, check `VOICESTUDIO_API_KEY` if set, then re-run `speak.py` |
 | `deepfilternet not installed` from `enhance_voice.py` | Step 2c run without the optional install | `setup.sh --enhance` (online, once) |
 | `pdftoppm not found` from `excerpt.js` | PDF excerpt without poppler | `apt install poppler-utils` / `brew install poppler` |
 | `no probed source` from `fill_template.py --resolution source` | no `probe` block in `take.json` — audio-only input or trim never ran | run `trim_take.py` on the video first, or pass `--resolution 1080p`/`4k` |

@@ -1,7 +1,7 @@
 # Third-party software and assets
 
-None of the items below are committed to this repository. `setup.sh` downloads each item onto your
-machine, and each stays under its own licence.
+None of the items below are committed to this repository. `setup.sh` downloads its managed items;
+optional applications such as VoiceStudio are installed by the user. Each stays under its own licence.
 
 | Item | Used for | Licence |
 |---|---|---|
@@ -19,7 +19,7 @@ machine, and each stays under its own licence.
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | local transcription | MIT |
 | [FFmpeg](https://ffmpeg.org) | mixing and encoding | LGPL / GPL depending on your build |
 | [Node.js](https://nodejs.org) + npm | running render.js and installing playwright-core | MIT |
-| [curl](https://curl.se) | downloading fonts and GSAP in setup.sh | curl licence |
+| [curl](https://curl.se) | the root installer's `curl | bash` install and update path | curl licence |
 | [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) *(script mode, `setup.sh --voices`)* | offline text-to-speech for character voices | MIT |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model and voices, via kokoro-onnx's release files | the voices themselves | Apache 2.0 — commercial use allowed |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) *(installed with kokoro-onnx)* | running the voice model on CPU | MIT |
@@ -27,6 +27,7 @@ machine, and each stays under its own licence.
 | [YuNet face detector](https://github.com/opencv/opencv_zoo/tree/master/models/face_detection_yunet) `face_detection_yunet_2023mar.onnx` *(optional, downloaded by `setup.sh --vision`)* | the face detection model | Apache 2.0 |
 | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) *(optional, pip, `setup.sh --enhance`)* | voice cleanup (noise reduction) for enhance_voice.py; downloads its own model on first run | MIT |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) *(optional, not installed by setup.sh)* | YouTube search and downloads; fetches its own [EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS) challenge solver on first use | Unlicense |
+| [VoiceStudio](https://github.com/debpalash/VoiceStudio) *(optional, user-installed local app)* | consented local voice profiles for script mode | App: AGPL-3.0. Model weights and output have separate terms; the default OmniVoice weights are non-commercial. |
 
 ## Photos, clips and logos in your videos
 
