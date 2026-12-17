@@ -7,7 +7,7 @@
 #     creative judgement no script can make.
 #
 #   make.sh finish <work> <duration> <audio> <out.mp4> [--blur 4] [--music file] [--cover s]
-#                  [--source video] [--skip-quality]
+#                  [--source video] [--skip-quality] [--force]
 #     render-chunks → deliver (with its quality gate) → a verify frame + ffprobe line.
 #
 # Long renders outlast shell time limits: run finish detached (nohup … &) and poll the log;
@@ -58,6 +58,7 @@ elif [[ "$CMD" == finish ]]; then
   COVER=()
   SOURCE=()
   SKIP=()
+  FORCE=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --blur) BLUR=(--blur "${2:?--blur needs a sample count}"); shift 2 ;;
@@ -65,10 +66,11 @@ elif [[ "$CMD" == finish ]]; then
       --cover) COVER=(--cover "${2:?--cover needs seconds}"); shift 2 ;;
       --source) SOURCE=(--source "${2:?--source needs a video}"); shift 2 ;;
       --skip-quality) SKIP=(--skip-quality); shift ;;
-      *) echo "unknown option $1"; echo "Next: finish takes --blur, --music, --cover, --source, --skip-quality"; exit 1 ;;
+      --force) FORCE=(--force); shift ;;
+      *) echo "unknown option $1"; echo "Next: finish takes --blur, --music, --cover, --source, --skip-quality, --force"; exit 1 ;;
     esac
   done
-  bash "$SCRIPTS_DIR/render-chunks.sh" ${BLUR[@]+"${BLUR[@]}"} ${MUSIC[@]+"${MUSIC[@]}"} "$WORK/index.html" "$WORK" "$DURATION" "$AUDIO" "$OUT"
+  bash "$SCRIPTS_DIR/render-chunks.sh" ${BLUR[@]+"${BLUR[@]}"} ${MUSIC[@]+"${MUSIC[@]}"} ${FORCE[@]+"${FORCE[@]}"} "$WORK/index.html" "$WORK" "$DURATION" "$AUDIO" "$OUT"
   bash "$SCRIPTS_DIR/deliver.sh" ${COVER[@]+"${COVER[@]}"} ${SOURCE[@]+"${SOURCE[@]}"} ${SKIP[@]+"${SKIP[@]}"} "$WORK" "$OUT"
   ffmpeg -v error -y -ss 1 -i "$OUT" -frames:v 1 -vf scale=360:-1 "$WORK/verify.jpg"
   ffprobe -v error -show_entries format=duration,size -of compact "$OUT"
