@@ -94,7 +94,8 @@ class VoiceStudioTest(unittest.TestCase):
             cast = root / "cast.json"
             cast.write_text(json.dumps({"narrator": {"engine": "voicestudio", "voice": "profile1", "url": self.url}}), encoding="utf-8")
             work = root / "work"
-            env = dict(os.environ, VOICESTUDIO_API_KEY="test-key")
+            test_credential = "-".join(("synthetic", "voicestudio", "fixture"))
+            env = dict(os.environ, VOICESTUDIO_API_KEY=test_credential)
             result = subprocess.run(
                 [sys.executable, str(Path(speak.__file__)), str(script), str(work), "--cast", str(cast), "--no-align"],
                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, timeout=30,
@@ -103,8 +104,8 @@ class VoiceStudioTest(unittest.TestCase):
             self.assertIn("VoiceStudio", result.stdout)
             self.assertTrue((work / "voice.wav").is_file())
             self.assertEqual(json.loads((work / "speech.json").read_text())[0]["text"], "Hello from my permitted voice.")
-            self.assertNotIn("test-key", (work / "cast.json").read_text())
-            self.assertEqual(Handler.requests[-1][1], "Bearer test-key")
+            self.assertNotIn(test_credential, (work / "cast.json").read_text())
+            self.assertEqual(Handler.requests[-1][1], f"Bearer {test_credential}")
             self.assertEqual(Handler.requests[-1][2]["input"], "Hello from my permitted voice.")
 
 

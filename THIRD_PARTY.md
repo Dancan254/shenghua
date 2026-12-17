@@ -28,6 +28,7 @@ optional applications such as VoiceStudio are installed by the user. Each stays 
 | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) *(optional, pip, `setup.sh --enhance`)* | voice cleanup (noise reduction) for enhance_voice.py; installs the digest-locked DeepFilterNet3 model | MIT |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) *(optional, not installed by setup.sh)* | YouTube search and downloads; fetches its own [EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS) challenge solver on first use | Unlicense |
 | [VoiceStudio](https://github.com/debpalash/VoiceStudio) *(optional, user-installed local app)* | consented local voice profiles for script mode | App: AGPL-3.0. Model weights and output have separate terms; the default OmniVoice weights are non-commercial. |
+| [HOL AI Plugin Scanner](https://github.com/hashgraph-online/ai-plugin-scanner-action) *(CI only)* | repository security and maintenance score | Apache 2.0 |
 
 ## Photos, clips and logos in your videos
 

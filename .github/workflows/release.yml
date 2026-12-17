@@ -19,7 +19,7 @@ jobs:
       version: ${{ steps.read.outputs.version }}
       released: ${{ steps.tag.outputs.released }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # /plugin update reads marketplace.json, so a manifest left behind ships the old version silently
       - id: read
