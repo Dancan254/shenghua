@@ -67,7 +67,7 @@ Open a new terminal afterwards, so your agent sees the new tools.
 There are two ways; use whichever your agent supports.
 
 **A. As an installed skill or plugin**, if your agent has a skill or plugin system. See
-[Add the skill](../README.md#add-the-skill) in the README; updating is that system's update command.
+[Add the skill](install.md#add-the-skill); updating is that system's update command.
 In the prompts below, start with *"Use the shenghua skill"*.
 
 **B. As a cloned folder**, which works with any agent:
