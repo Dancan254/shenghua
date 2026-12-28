@@ -97,7 +97,7 @@ No green screen? A plain, uncluttered background works well; it stays as it is.
 
 - [ ] **The script or article**: the spelling reference for names and terms
 - [ ] **Brand colours** (hex codes), **font files** or Google Fonts names, and **logos as SVG**: one for
-      dark backgrounds, one for light. See the brand kit format in the [README](../README.md#make-it-yours)
+      dark backgrounds, one for light. See the [brand kit format](brand-kits.md)
 - [ ] **The brief**: platform, landscape or vertical, tone, facts or numbers that must appear, and anything
       to avoid
 
